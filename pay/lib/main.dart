@@ -1,122 +1,232 @@
+
+import 'dart:convert';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
-void main() {
-  runApp(const MyApp());
-}
+void main() => runApp(const AuthApp());
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+const API_URL = "https://api.nonetpay.example.com/api/";
 
-  // This widget is the root of your application.
+class AuthApp extends StatelessWidget {
+  const AuthApp({super.key});
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Flutter Demo',
-      theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
-      ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
+      title: 'Nonet Auth',
+      theme: ThemeData(primarySwatch: Colors.blue),
+      home: const LoginPage(),
     );
   }
 }
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
-
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
-  final String title;
+class LoginPage extends StatefulWidget {
+  const LoginPage({super.key});
 
   @override
-  State<MyHomePage> createState() => _MyHomePageState();
+  State<LoginPage> createState() => _LoginPageState();
 }
 
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
+class _LoginPageState extends State<LoginPage> {
+  final usernameController = TextEditingController();
+  final passwordController = TextEditingController();
 
-  void _incrementCounter() {
-    setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
-    });
+Future<void> showDialogBox(String title, String content) {
+  return showDialog(
+    context: context,
+    builder: (_) => AlertDialog(
+      title: Text(title),
+      content: Text(content),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text("OK"),
+        ),
+      ],
+    ),
+  );
+}
+
+  Future<void> login() async {
+    final username = usernameController.text.trim();
+    final password = passwordController.text.trim();
+
+    if (username.isEmpty || password.isEmpty) {
+      showDialogBox("Error", "Please enter all fields");
+      return;
+    }
+
+    final hashedPassword = sha256.convert(utf8.encode(password)).toString();
+
+    try {
+      final response = await http.post(
+        Uri.parse('${API_URL}login.php'),
+        body: {
+          "username": username,
+          "password": hashedPassword,
+        },
+      );
+
+      final result = response.body.trim();
+
+      if (result == 'success') {
+        showDialogBox("Login Success", "Welcome $username");
+        usernameController.clear();
+        passwordController.clear();
+      } else {
+        showDialogBox("Login Failed", result);
+      }
+    } catch (e) {
+      showDialogBox("Error", e.toString());
+    }
+  }
+
+  void goToSignup() {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => const SignupPage()));
   }
 
   @override
   Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
     return Scaffold(
-      appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
-        title: Text(widget.title),
-      ),
-      body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
+      appBar: AppBar(title: const Text("Login")),
+      body: Padding(
+        padding: const EdgeInsets.all(20),
         child: Column(
-          // Column is also a layout widget. It takes a list of children and
-          // arranges them vertically. By default, it sizes itself to fit its
-          // children horizontally, and tries to be as tall as its parent.
-          //
-          // Column has various properties to control how it sizes itself and
-          // how it positions its children. Here we use mainAxisAlignment to
-          // center the children vertically; the main axis here is the vertical
-          // axis because Columns are vertical (the cross axis would be
-          // horizontal).
-          //
-          // TRY THIS: Invoke "debug painting" (choose the "Toggle Debug Paint"
-          // action in the IDE, or press "p" in the console), to see the
-          // wireframe for each widget.
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            const Text('You have pushed the button this many times:'),
-            Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
+          children: [
+            TextField(controller: usernameController, decoration: const InputDecoration(labelText: "Username")),
+            TextField(controller: passwordController, obscureText: true, decoration: const InputDecoration(labelText: "Password")),
+            const SizedBox(height: 20),
+            ElevatedButton(onPressed: login, child: const Text("Login")),
+            TextButton(onPressed: goToSignup, child: const Text("Don't have an account? Sign Up"))
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
-      ), // This trailing comma makes auto-formatting nicer for build methods.
+    );
+  }
+}
+
+class SignupPage extends StatefulWidget {
+  const SignupPage({super.key});
+
+  @override
+  State<SignupPage> createState() => _SignupPageState();
+}
+
+class _SignupPageState extends State<SignupPage> {
+  final usernameController = TextEditingController();
+  final emailController = TextEditingController();
+  final passwordController = TextEditingController();
+  final otpController = TextEditingController();
+
+Future<void> showDialogBox(String title, String content) {
+  return showDialog(
+    context: context,
+    builder: (_) => AlertDialog(
+      title: Text(title),
+      content: Text(content),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text("OK"),
+        ),
+      ],
+    ),
+  );
+}
+
+  Future<void> sendOtp() async {
+    final username = usernameController.text.trim();
+    final email = emailController.text.trim();
+    final password = passwordController.text.trim();
+
+    if (username.isEmpty || email.isEmpty || password.isEmpty) {
+      showDialogBox("Error", "Please fill all fields");
+      return;
+    }
+
+    final hashedPassword = sha256.convert(utf8.encode(password)).toString();
+
+    try {
+      final response = await http.post(
+        Uri.parse('${API_URL}signup.php'),
+        body: {
+          "username": username,
+          "email": email,
+          "password": hashedPassword,
+        },
+      );
+
+      final result = response.body.trim();
+
+      if (result == 'otp_sent') {
+        showDialogBox("OTP Sent", "Check your email for the OTP");
+      } else {
+        showDialogBox("Error", result);
+      }
+    } catch (e) {
+      showDialogBox("Error", e.toString());
+    }
+  }
+
+  Future<void> verifySignup() async {
+    final username = usernameController.text.trim();
+    final otp = otpController.text.trim();
+
+    if (otp.isEmpty) {
+      showDialogBox("Error", "Enter OTP to verify");
+      return;
+    }
+
+    try {
+      final response = await http.post(
+        Uri.parse('${API_URL}verify_otp.php'),
+        body: {
+          "username": username,
+          "otp": otp,
+        },
+      );
+
+      final result = response.body.trim();
+
+      if (result == 'success') {
+        await showDialogBox("Signup Success", "You can now login");
+        emailController.clear();
+        passwordController.clear();
+        otpController.clear();
+        Navigator.pop(context);
+      } else {
+        showDialogBox("Error", result);
+      }
+    } catch (e) {
+      showDialogBox("Error", e.toString());
+    }
+  }
+
+  void goBackToLogin() {
+    Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text("Sign Up")),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          children: [
+            TextField(controller: usernameController, decoration: const InputDecoration(labelText: "Username")),
+            TextField(controller: emailController, decoration: const InputDecoration(labelText: "Email")),
+            TextField(controller: passwordController, obscureText: true, decoration: const InputDecoration(labelText: "Password")),
+            const SizedBox(height: 10),
+            ElevatedButton(onPressed: sendOtp, child: const Text("Send OTP")),
+            TextField(controller: otpController, decoration: const InputDecoration(labelText: "Enter OTP")),
+            const SizedBox(height: 10),
+            ElevatedButton(onPressed: verifySignup, child: const Text("Register")),
+            TextButton(onPressed: goBackToLogin, child: const Text("Back to Login"))
+          ],
+        ),
+      ),
     );
   }
 }
