@@ -2,15 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:animated_text_kit/animated_text_kit.dart';
 import 'dollarsign_background.dart';
+import 'account_details_page.dart';
 import '/api/balance.dart';
 import '/api/transactions.dart';
+import '/helpers/navigation_observer.dart';
 import '/helpers/status.dart';
 import '/helpers/connection_status.dart';
 import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
 import '/secure_storage/secure_storage.dart';
 import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
 import '/transactions/paypage.dart';
 import '/transactions/receivepage.dart';
+import 'statement_page.dart';
 
 class DashboardPage extends StatefulWidget {
   final String username;
@@ -23,9 +29,10 @@ class DashboardPage extends StatefulWidget {
   State<DashboardPage> createState() => _DashboardPageState();
 }
 
-class _DashboardPageState extends State<DashboardPage> {
+class _DashboardPageState extends State<DashboardPage> with RouteAware {
   bool? _isOnline;
   late StreamSubscription<bool> _statusSubscription;
+  bool _isRouteAwareSubscribed = false;
 
   bool isLoading = true;
   bool greetingShown = false;
@@ -38,6 +45,92 @@ class _DashboardPageState extends State<DashboardPage> {
   List<Map<String, dynamic>> _transactions = [];
   bool _loadingTransactions = false;
   String? _transactionsError;
+
+  // Profile photo state
+  Uint8List? _profilePhotoBytes;
+
+  void _refreshDashboardData() {
+    _getBalance();
+    _getTransactions();
+    _loadProfilePhoto();
+  }
+
+  Future<void> _loadProfilePhoto() async {
+    try {
+      final dir = await getApplicationDocumentsDirectory();
+      final file = File('${dir.path}/profile_${widget.username}.jpg');
+      if (await file.exists()) {
+        final bytes = await file.readAsBytes();
+        if (mounted) {
+          setState(() => _profilePhotoBytes = bytes);
+        }
+      } else {
+        if (mounted) {
+          setState(() => _profilePhotoBytes = null);
+        }
+      }
+    } catch (_) {
+      // Ignore errors silently
+      if (mounted) {
+        setState(() => _profilePhotoBytes = null);
+      }
+    }
+  }
+
+  void _openAccountDetails() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AccountDetailsPage(username: widget.username),
+      ),
+    );
+  }
+
+  Future<void> _handleBackButton() async {
+    // Show confirmation dialog
+    final shouldExit = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          'Exit App?',
+          style: GoogleFonts.nunito(
+            fontWeight: FontWeight.bold,
+            color: const Color.fromARGB(255, 48, 63, 159),
+          ),
+        ),
+        content: Text(
+          'Tussi na jao🥺',
+          style: GoogleFonts.nunito(fontSize: 18),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(
+              'Cancel',
+              style: GoogleFonts.nunito(
+                color: Colors.grey[600],
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(
+              'Exit',
+              style: GoogleFonts.nunito(
+                color: const Color.fromARGB(255, 48, 63, 159),
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (shouldExit == true) {
+      // Exit the app
+      SystemNavigator.pop();
+    }
+  }
 
   void _getBalance() async {
     if (_isOnline == true) {
@@ -96,8 +189,7 @@ class _DashboardPageState extends State<DashboardPage> {
   @override
   void initState() {
     super.initState();
-    _getBalance();
-    _getTransactions();
+    _refreshDashboardData();
 
     _isOnline = ConnectionStatus().isOnline; // initial value
     _statusSubscription = ConnectionStatus().statusStream.listen((online) {
@@ -108,15 +200,44 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (!_isRouteAwareSubscribed && route is PageRoute) {
+      appRouteObserver.subscribe(this, route);
+      _isRouteAwareSubscribed = true;
+    }
+  }
+
+  @override
   void dispose() {
     _statusSubscription.cancel();
+    if (_isRouteAwareSubscribed) {
+      appRouteObserver.unsubscribe(this);
+      _isRouteAwareSubscribed = false;
+    }
     super.dispose();
+  }
+
+  @override
+  void didPush() {
+    _refreshDashboardData();
+    super.didPush();
+  }
+
+  @override
+  void didPopNext() {
+    _refreshDashboardData();
+    super.didPopNext();
   }
 
   @override
   Widget build(BuildContext context) {
     return WillPopScope(
-      onWillPop: () async => false,
+      onWillPop: () async {
+        await _handleBackButton();
+        return false; // Prevent default back button behavior
+      },
       child: Scaffold(
         extendBodyBehindAppBar: true,
         backgroundColor: const Color.fromARGB(255, 206, 214, 223),
@@ -124,6 +245,8 @@ class _DashboardPageState extends State<DashboardPage> {
           username: widget.username,
           greetingShown: greetingShown,
           onGreetingFinished: () => setState(() => greetingShown = true),
+          onAccountTap: _openAccountDetails,
+          profilePhotoBytes: _profilePhotoBytes,
         ),
         body: Stack(
           children: [
@@ -145,6 +268,39 @@ class _DashboardPageState extends State<DashboardPage> {
                     asOf: _as_of,
                   ),
                   const SizedBox(height: 20),
+                  // View Statement button
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton.icon(
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => StatementPage(
+                                username: widget.username,
+                                currentBalance: _result == null
+                                    ? null
+                                    : double.tryParse(_result!),
+                              ),
+                            ),
+                          );
+                        },
+                        icon: const Icon(
+                          Icons.description_outlined,
+                          color: Color.fromARGB(255, 48, 63, 159),
+                        ),
+                        label: Text(
+                          'View Statement',
+                          style: GoogleFonts.nunito(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: const Color.fromARGB(255, 48, 63, 159),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                   RecentTransactions(
                     transactions: _transactions,
                     isLoading: _loadingTransactions,
@@ -233,12 +389,16 @@ class DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String username;
   final bool greetingShown;
   final VoidCallback onGreetingFinished;
+  final VoidCallback onAccountTap;
+  final Uint8List? profilePhotoBytes;
 
   const DashboardAppBar({
     super.key,
     required this.username,
     required this.greetingShown,
     required this.onGreetingFinished,
+    required this.onAccountTap,
+    this.profilePhotoBytes,
   });
 
   @override
@@ -250,68 +410,80 @@ class DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
       elevation: 0,
       backgroundColor: Colors.transparent,
       automaticallyImplyLeading: false, // Prevent default back arrow
-      leading: IconButton(
-        icon: const Icon(Icons.arrow_back, color: Colors.indigo, size: 28),
-        tooltip: 'Exit',
-        onPressed: () async {
-          // Confirmation dialog before exit
-          final shouldExit = await showDialog<bool>(
-            context: context,
-            builder: (context) => AlertDialog(
-              title: const Text('Exit App?🥺'),
-              content: const Text('Tussi na jao..'),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(false),
-                  child: const Text('Cancel'),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(true),
-                  child: const Text('Exit'),
-                ),
-              ],
-            ),
-          );
-          if (shouldExit == true) {
-            SystemNavigator.pop(); // This closes the app
-          }
-          // Otherwise, do nothing
-        },
-      ),
-      title: greetingShown
-          ? Text(
-              'Yo, ${username.toUpperCase()}!',
-              style: GoogleFonts.nunito(
-                fontSize: 28,
-                fontWeight: FontWeight.w700,
-                color: Colors.indigo[700],
+      leading: Padding(
+        padding: const EdgeInsets.only(left: 8),
+        child: IconButton(
+          alignment: Alignment.center,
+          padding: EdgeInsets.zero,
+          onPressed: onAccountTap,
+          tooltip: 'Account details',
+          icon: Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: const Color.fromARGB(255, 48, 63, 159),
+                width: 2,
               ),
-            )
-          : FutureBuilder(
-              future: Future.delayed(const Duration(milliseconds: 750)),
-              builder: (context, snapshot) {
-                if (snapshot.connectionState != ConnectionState.done) {
-                  return const SizedBox.shrink();
-                }
-                return AnimatedTextKit(
-                  repeatForever: false,
-                  isRepeatingAnimation: false,
-                  totalRepeatCount: 1,
-                  animatedTexts: [
-                    TyperAnimatedText(
-                      'Yo, ${username.toUpperCase()}!',
-                      textStyle: GoogleFonts.nunito(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.indigo[700],
-                      ),
-                      speed: const Duration(milliseconds: 50),
-                    ),
-                  ],
-                  onFinished: onGreetingFinished,
-                );
-              },
             ),
+            child: profilePhotoBytes != null
+                ? ClipOval(
+                    child: Image.memory(
+                      profilePhotoBytes!,
+                      width: 48,
+                      height: 48,
+                      fit: BoxFit.cover,
+                    ),
+                  )
+                : const Center(
+                    child: Icon(
+                      Icons.manage_accounts_rounded,
+                      color: Color.fromARGB(255, 48, 63, 159),
+                      size: 40,
+                    ),
+                  ),
+          ),
+        ),
+      ),
+      titleSpacing: 8,
+      title: Align(
+        alignment: Alignment.centerLeft,
+        child: greetingShown
+            ? Text(
+                'Yo, ${username.toUpperCase()}!',
+                style: GoogleFonts.nunito(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.indigo[700],
+                ),
+              )
+            : FutureBuilder(
+                future: Future.delayed(const Duration(milliseconds: 750)),
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState != ConnectionState.done) {
+                    return const SizedBox.shrink();
+                  }
+                  return AnimatedTextKit(
+                    repeatForever: false,
+                    isRepeatingAnimation: false,
+                    totalRepeatCount: 1,
+                    animatedTexts: [
+                      TyperAnimatedText(
+                        'Yo, ${username.toUpperCase()}!',
+                        textStyle: GoogleFonts.nunito(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.indigo[700],
+                        ),
+                        speed: const Duration(milliseconds: 50),
+                      ),
+                    ],
+                    onFinished: onGreetingFinished,
+                  );
+                },
+              ),
+      ),
     );
   }
 }
@@ -548,7 +720,7 @@ class RecentTransactions extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  "Recent Transactions",
+                  "Easy History",
                   style: GoogleFonts.nunito(
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
@@ -614,8 +786,9 @@ class RecentTransactions extends StatelessWidget {
               )
             else
               ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 300),
+                constraints: const BoxConstraints(maxHeight: 200),
                 child: ListView.separated(
+                  padding: EdgeInsets.zero,
                   shrinkWrap: true,
                   itemCount:
                       transactions.length > 10 ? 10 : transactions.length,
