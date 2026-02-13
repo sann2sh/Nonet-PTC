@@ -53,7 +53,7 @@ class UserChecker {
               Uri.parse(updateUrl),
               body: {
                 'username': username,
-                'device_id': deviceId,
+                'device_id': local_deviceId,
                 'public_key': generatedPublicKey,
               },
             );
