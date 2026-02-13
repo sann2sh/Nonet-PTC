@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:google_fonts/google_fonts.dart';
 import 'signup.dart';
-import '/Welcome/welcome.dart';
+import 'forgot_password.dart';
+import '/welcome/welcome.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'dart:async';
 import '/helpers/connection_status.dart';
@@ -100,6 +101,7 @@ class _LoginPageState extends State<LoginPage> {
           await user_secureStorage.write(key: 'username', value: username);
           await user_secureStorage.write(
               key: 'password_hash', value: hashedPassword);
+          await user_secureStorage.write(key: 'user_logged_in', value: "True");
           // Store for offline login
           usernameController.clear();
           passwordController.clear();
@@ -164,6 +166,14 @@ class _LoginPageState extends State<LoginPage> {
     Navigator.of(context).push(_createRouteToSignup());
   }
 
+  void goToForgotPassword() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => const ForgotPasswordPage(),
+      ),
+    );
+  }
+
   Route _createRouteToSignup() {
     return PageRouteBuilder(
       pageBuilder: (context, animation, secondaryAnimation) =>
@@ -211,31 +221,93 @@ class _LoginPageState extends State<LoginPage> {
       backgroundColor: kBg,
       body: Stack(
         children: [
-          ConnectionStatusDot(isOnline: _isOnline), // Always top right!
-          Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    "NONET",
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.nunito(
-                      color: kPrimary,
-                      fontSize: 38,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 6,
+          ConnectionStatusDot(isOnline: _isOnline),
+          // Decorative background elements
+          Positioned(
+            top: -100,
+            right: -100,
+            child: Container(
+              width: 300,
+              height: 300,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: kPrimary.withOpacity(0.05),
+              ),
+            ),
+          ),
+          Positioned(
+            bottom: -150,
+            left: -150,
+            child: Container(
+              width: 400,
+              height: 400,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: kAccent.withOpacity(0.08),
+              ),
+            ),
+          ),
+          SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const SizedBox(height: 20),
+                    // Logo/Title Section
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 24, vertical: 8),
+                      child: Column(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: kPrimary.withOpacity(0.1),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              Icons.account_balance_wallet_rounded,
+                              color: kPrimary,
+                              size: 36,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            "NONET",
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.nunito(
+                              color: kPrimary,
+                              fontSize: 32,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 6,
+                              height: 1.2,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            "Welcome back",
+                            style: GoogleFonts.nunito(
+                              color: kText.withOpacity(0.7),
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 30),
-                  LoginCard(
-                    usernameController: usernameController,
-                    passwordController: passwordController,
-                    onLogin: login,
-                    onGoToSignup: goToSignup,
-                  ),
-                ],
+                    const SizedBox(height: 20),
+                    LoginCard(
+                      usernameController: usernameController,
+                      passwordController: passwordController,
+                      onLogin: login,
+                      onGoToSignup: goToSignup,
+                      onForgotPassword: goToForgotPassword,
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                ),
               ),
             ),
           ),
@@ -250,113 +322,236 @@ class LoginCard extends StatelessWidget {
   final TextEditingController passwordController;
   final VoidCallback onLogin;
   final VoidCallback onGoToSignup;
+  final VoidCallback onForgotPassword;
   const LoginCard({
     Key? key,
     required this.usernameController,
     required this.passwordController,
     required this.onLogin,
     required this.onGoToSignup,
+    required this.onForgotPassword,
   }) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
-    // Make sure you have kPrimary, kCardBg, kText, GoogleFonts defined/imported
-    return Card(
-      color: kCardBg,
-      elevation: 12,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(32),
+    return Container(
+      decoration: BoxDecoration(
+        color: kCardBg,
+        borderRadius: BorderRadius.circular(28),
+        boxShadow: [
+          BoxShadow(
+            color: kPrimary.withOpacity(0.15),
+            blurRadius: 20,
+            offset: const Offset(0, 10),
+          ),
+        ],
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 32),
+        padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Icon(Icons.lock_rounded, color: kPrimary, size: 56),
+            // Header
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: kPrimary.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(Icons.lock_rounded, color: kPrimary, size: 24),
+                ),
+              ],
+            ),
             const SizedBox(height: 12),
             Text(
               "Sign In",
+              textAlign: TextAlign.center,
               style: GoogleFonts.nunito(
                 color: kPrimary,
-                fontSize: 30,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 1,
+                fontSize: 24,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.5,
               ),
             ),
-            const SizedBox(height: 28),
+            const SizedBox(height: 4),
+            Text(
+              "Enter your credentials to continue",
+              textAlign: TextAlign.center,
+              style: GoogleFonts.nunito(
+                color: kText.withOpacity(0.6),
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            const SizedBox(height: 20),
+            // Username Field
             TextField(
               controller: usernameController,
-              textAlign: TextAlign.center,
               decoration: InputDecoration(
                 filled: true,
                 fillColor: Colors.white,
                 hintText: "Username",
+                prefixIcon: Icon(Icons.person_outline_rounded, color: kPrimary),
                 hintStyle: GoogleFonts.nunito(
-                    fontSize: 18, color: kText.withAlpha(170)),
-                border:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+                  fontSize: 16,
+                  color: kText.withOpacity(0.5),
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide(color: kPrimary.withOpacity(0.2)),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide(color: kPrimary.withOpacity(0.2)),
+                ),
                 focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide: BorderSide(color: kPrimary, width: 1.4)),
-                contentPadding: const EdgeInsets.symmetric(vertical: 18),
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide(color: kPrimary, width: 2),
+                ),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
               ),
-              style: GoogleFonts.nunito(fontSize: 20, color: kText),
+              style: GoogleFonts.nunito(
+                  fontSize: 16, color: kText, fontWeight: FontWeight.w500),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 16),
+            // Password Field
             TextField(
               controller: passwordController,
               obscureText: true,
-              textAlign: TextAlign.center,
               decoration: InputDecoration(
                 filled: true,
                 fillColor: Colors.white,
                 hintText: "Password",
+                prefixIcon: Icon(Icons.lock_outline_rounded, color: kPrimary),
                 hintStyle: GoogleFonts.nunito(
-                    fontSize: 18, color: kText.withAlpha(170)),
-                border:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
-                focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide: BorderSide(color: kPrimary, width: 1.4)),
-                contentPadding: const EdgeInsets.symmetric(vertical: 18),
-              ),
-              style: GoogleFonts.nunito(fontSize: 20, color: kText),
-            ),
-            const SizedBox(height: 30),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: kPrimary,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
-                  elevation: 2,
+                  fontSize: 16,
+                  color: kText.withOpacity(0.5),
                 ),
-                onPressed: onLogin,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide(color: kPrimary.withOpacity(0.2)),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide(color: kPrimary.withOpacity(0.2)),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide(color: kPrimary, width: 2),
+                ),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+              ),
+              style: GoogleFonts.nunito(
+                  fontSize: 16, color: kText, fontWeight: FontWeight.w500),
+            ),
+            const SizedBox(height: 12),
+            // Forgot Password
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: onForgotPassword,
+                style: TextButton.styleFrom(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                ),
                 child: Text(
-                  "Login",
+                  "Forgot Password?",
                   style: GoogleFonts.nunito(
-                    fontSize: 20,
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 1,
+                    color: kPrimary,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
             ),
             const SizedBox(height: 20),
-            TextButton(
-              onPressed: onGoToSignup,
-              child: Text(
-                "Don't have an account? Sign Up",
-                style: GoogleFonts.nunito(
-                  color: kPrimary,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  decoration: TextDecoration.underline,
+            // Login Button
+            Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [
+                  BoxShadow(
+                    color: kPrimary.withOpacity(0.3),
+                    blurRadius: 12,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: kPrimary,
+                  padding: const EdgeInsets.symmetric(vertical: 18),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  elevation: 0,
+                ),
+                onPressed: onLogin,
+                child: Text(
+                  "Sign In",
+                  style: GoogleFonts.nunito(
+                    fontSize: 18,
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 0.5,
+                  ),
                 ),
               ),
+            ),
+            const SizedBox(height: 16),
+            // Divider
+            Row(
+              children: [
+                Expanded(child: Divider(color: kText.withOpacity(0.2))),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Text(
+                    "OR",
+                    style: GoogleFonts.nunito(
+                      color: kText.withOpacity(0.5),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                Expanded(child: Divider(color: kText.withOpacity(0.2))),
+              ],
+            ),
+            const SizedBox(height: 12),
+            // Sign Up Link
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  "Don't have an account? ",
+                  style: GoogleFonts.nunito(
+                    color: kText.withOpacity(0.7),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                TextButton(
+                  onPressed: onGoToSignup,
+                  style: TextButton.styleFrom(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                  ),
+                  child: Text(
+                    "Sign Up",
+                    style: GoogleFonts.nunito(
+                      color: kPrimary,
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
