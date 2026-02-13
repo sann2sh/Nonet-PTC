@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:animated_text_kit/animated_text_kit.dart';
@@ -9,8 +8,9 @@ import '/helpers/connection_status.dart';
 import 'dart:async';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '/secure_storage/secure_storage.dart';
-
-
+import 'package:flutter/services.dart';
+import '/transactions/paypage.dart';
+import '/transactions/receivepage.dart';
 
 class DashboardPage extends StatefulWidget {
   final String username;
@@ -68,8 +68,9 @@ class _DashboardPageState extends State<DashboardPage> {
 
   @override
   void initState() {
+      _getBalance();
     super.initState();
-    _getBalance();
+    
     _isOnline = ConnectionStatus().isOnline; // initial value
     _statusSubscription = ConnectionStatus().statusStream.listen((online) {
       setState(() {
@@ -86,12 +87,12 @@ class _DashboardPageState extends State<DashboardPage> {
 
   @override
   Widget build(BuildContext context) {
-    final bool? isOnline = ConnectionStatus().isOnline; // get current status
+    final bool? isOnline = ConnectionStatus().isOnline;
     return WillPopScope(
       onWillPop: () async => false,
       child: Scaffold(
         extendBodyBehindAppBar: true,
-        backgroundColor: Colors.transparent,
+        backgroundColor: const Color.fromARGB(255, 206, 214, 223),
         appBar: DashboardAppBar(
           username: widget.username,
           greetingShown: greetingShown,
@@ -107,19 +108,82 @@ class _DashboardPageState extends State<DashboardPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  /// --- Main content here ---
                   AccountBalanceCard(
-                    isLoading: _loading, // or isLoading
+                    isLoading: _loading,
                     accountBalance:
                         _result == null ? null : double.tryParse(_result!),
                     onRefresh: _getBalance,
                     isOnline: _isOnline,
-                    asOf: _as_of, // <-- pass it in!
+                    asOf: _as_of,
                   ),
                   const SizedBox(height: 20),
                   // Add additional cards/features below:
                   // RecentTransactions(),
                   // QuickActions(),
                   // etc.
+
+                  // ------- Add these three lines to pin buttons to bottom -------
+                  const Spacer(),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 18),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            backgroundColor:
+                                const Color.fromARGB(255, 48, 63, 159),
+                          ),
+                          icon: const Icon(Icons.send,
+                              size: 28,
+                              color: Color.fromARGB(255, 255, 255, 255)),
+                          label: const Text('Pay',
+                              style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color.fromARGB(255, 255, 255, 255))),
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (_) => PayPage()),
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 18),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            backgroundColor:
+                                const Color.fromARGB(255, 255, 255, 255),
+                          ),
+                          icon: const Icon(Icons.qr_code,
+                              size: 28,
+                              color: const Color.fromARGB(255, 48, 63, 159)),
+                          label: const Text('Receive',
+                              style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                  color:
+                                      const Color.fromARGB(255, 48, 63, 159))),
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (_) => QrScannerPage()),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  // ------- End of button section -------
                 ],
               ),
             ),
@@ -129,9 +193,6 @@ class _DashboardPageState extends State<DashboardPage> {
     );
   }
 }
-
-// ==================== Sub-widgets ====================
-
 // AppBar with animated greeting
 class DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String username;
@@ -153,6 +214,35 @@ class DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
     return AppBar(
       elevation: 0,
       backgroundColor: Colors.transparent,
+      automaticallyImplyLeading: false, // Prevent default back arrow
+      leading: IconButton(
+        icon: const Icon(Icons.arrow_back, color: Colors.indigo, size: 28),
+        tooltip: 'Exit',
+        onPressed: () async {
+          // Confirmation dialog before exit
+          final shouldExit = await showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: const Text('Exit App?🥺'),
+              content: const Text('Sure?'),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(false),
+                  child: const Text('Cancel'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(true),
+                  child: const Text('Exit'),
+                ),
+              ],
+            ),
+          );
+          if (shouldExit == true) {
+            SystemNavigator.pop(); // This closes the app
+          }
+          // Otherwise, do nothing
+        },
+      ),
       title: greetingShown
           ? Text(
               'Yo, ${username.toUpperCase()}!',
@@ -247,7 +337,7 @@ class AccountBalanceCard extends StatelessWidget {
                           style: GoogleFonts.nunito(
                             fontSize: 28,
                             fontWeight: FontWeight.w800,
-                            color: Colors.indigo[700],
+                            color: const Color.fromARGB(255, 48, 63, 159),
                           ),
                         ),
                 ),
@@ -293,7 +383,8 @@ class AccountBalanceCard extends StatelessWidget {
       ),
     );
   }
- static String _formatAsOf(String asOf) {
+
+  static String _formatAsOf(String asOf) {
     // Example: parse and format date/time, else just return as is.
     try {
       final dt = DateTime.parse(asOf);
@@ -303,15 +394,6 @@ class AccountBalanceCard extends StatelessWidget {
       return asOf;
     }
   }
+
   static String _two(int x) => x.toString().padLeft(2, '0');
 }
-// ========== Add further widgets below for each new dashboard section ==========
-/* 
-Example:
-class RecentTransactions extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Card( ... );
-  }
-}
-*/
