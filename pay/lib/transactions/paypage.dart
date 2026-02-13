@@ -303,11 +303,11 @@ class _PayPageState extends State<PayPage> {
                   const SizedBox(height: 18),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20.0),
-                    child: SelectableText(
-                      _qrData!,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 11, color: Colors.grey),
-                    ),
+                    // child: SelectableText(
+                    //   _qrData!,
+                    //   textAlign: TextAlign.center,
+                    //   style: const TextStyle(fontSize: 11, color: Colors.grey),
+                    // ),
                   ),
                 ],
               ],
