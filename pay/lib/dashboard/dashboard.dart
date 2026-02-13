@@ -3,10 +3,10 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:animated_text_kit/animated_text_kit.dart';
 import 'dollarsign_background.dart';
 import '/api/balance.dart';
+import '/api/transactions.dart';
 import '/helpers/status.dart';
 import '/helpers/connection_status.dart';
 import 'dart:async';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '/secure_storage/secure_storage.dart';
 import 'package:flutter/services.dart';
 import '/transactions/paypage.dart';
@@ -31,16 +31,19 @@ class _DashboardPageState extends State<DashboardPage> {
   bool greetingShown = false;
 
   String? _result;
-  String? _error;
   String? _as_of;
   bool _loading = false;
+
+  // Transactions state
+  List<Map<String, dynamic>> _transactions = [];
+  bool _loadingTransactions = false;
+  String? _transactionsError;
 
   void _getBalance() async {
     if (_isOnline == true) {
       final username = widget.username;
       setState(() {
         _loading = true;
-        _error = null;
         _result = null;
       });
       try {
@@ -51,7 +54,8 @@ class _DashboardPageState extends State<DashboardPage> {
         await user_secureStorage.write(
             key: 'as_of', value: DateTime.now().toString());
       } catch (e) {
-        setState(() => _error = e.toString());
+        // Error handling - could be displayed in UI if needed
+        print('Error fetching balance: $e');
       }
       setState(() {
         _loading = false;
@@ -66,11 +70,35 @@ class _DashboardPageState extends State<DashboardPage> {
     }
   }
 
+  void _getTransactions() async {
+    if (_isOnline == true) {
+      final username = widget.username;
+      setState(() {
+        _loadingTransactions = true;
+        _transactionsError = null;
+      });
+      try {
+        final transactions =
+            await TransactionsApi.fetchRecentTransactions(username);
+        setState(() {
+          _transactions = transactions;
+          _loadingTransactions = false;
+        });
+      } catch (e) {
+        setState(() {
+          _transactionsError = e.toString();
+          _loadingTransactions = false;
+        });
+      }
+    }
+  }
+
   @override
   void initState() {
-      _getBalance();
     super.initState();
-    
+    _getBalance();
+    _getTransactions();
+
     _isOnline = ConnectionStatus().isOnline; // initial value
     _statusSubscription = ConnectionStatus().statusStream.listen((online) {
       setState(() {
@@ -87,7 +115,6 @@ class _DashboardPageState extends State<DashboardPage> {
 
   @override
   Widget build(BuildContext context) {
-    final bool? isOnline = ConnectionStatus().isOnline;
     return WillPopScope(
       onWillPop: () async => false,
       child: Scaffold(
@@ -118,10 +145,14 @@ class _DashboardPageState extends State<DashboardPage> {
                     asOf: _as_of,
                   ),
                   const SizedBox(height: 20),
-                  // Add additional cards/features below:
-                  // RecentTransactions(),
-                  // QuickActions(),
-                  // etc.
+                  RecentTransactions(
+                    transactions: _transactions,
+                    isLoading: _loadingTransactions,
+                    error: _transactionsError,
+                    onRefresh: _getTransactions,
+                    isOnline: _isOnline,
+                    username: widget.username,
+                  ),
 
                   // ------- Add these three lines to pin buttons to bottom -------
                   const Spacer(),
@@ -176,7 +207,8 @@ class _DashboardPageState extends State<DashboardPage> {
                           onPressed: () {
                             Navigator.push(
                               context,
-                              MaterialPageRoute(builder: (_) => QrScannerPage()),
+                              MaterialPageRoute(
+                                  builder: (_) => QrScannerPage()),
                             );
                           },
                         ),
@@ -193,6 +225,9 @@ class _DashboardPageState extends State<DashboardPage> {
     );
   }
 }
+
+// ==================== Sub-widgets ====================
+
 // AppBar with animated greeting
 class DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String username;
@@ -224,7 +259,7 @@ class DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
             context: context,
             builder: (context) => AlertDialog(
               title: const Text('Exit App?🥺'),
-              content: const Text('Sure?'),
+              content: const Text('Tussi na jao..'),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(false),
@@ -396,4 +431,266 @@ class AccountBalanceCard extends StatelessWidget {
   }
 
   static String _two(int x) => x.toString().padLeft(2, '0');
+}
+// ========== Add further widgets below for each new dashboard section ==========
+
+class RecentTransactions extends StatelessWidget {
+  final List<Map<String, dynamic>> transactions;
+  final bool isLoading;
+  final String? error;
+  final VoidCallback? onRefresh;
+  final bool? isOnline;
+  final String username;
+
+  const RecentTransactions({
+    super.key,
+    required this.transactions,
+    required this.isLoading,
+    required this.username,
+    this.error,
+    this.onRefresh,
+    this.isOnline,
+  });
+
+  String _formatDate(dynamic timestamp) {
+    if (timestamp == null) return 'Unknown';
+
+    DateTime dt;
+    try {
+      // Handle Unix timestamp (integer or string representation)
+      if (timestamp is int) {
+        // Unix timestamp in seconds, convert to milliseconds
+        dt = DateTime.fromMillisecondsSinceEpoch(timestamp * 1000);
+      } else if (timestamp is String) {
+        // Try parsing as Unix timestamp first (numeric string)
+        final intValue = int.tryParse(timestamp);
+        if (intValue != null && intValue > 1000000000) {
+          // Looks like a Unix timestamp (seconds since epoch)
+          dt = DateTime.fromMillisecondsSinceEpoch(intValue * 1000);
+        } else {
+          // Try parsing as ISO date string (from PHP date field)
+          dt = DateTime.parse(timestamp);
+        }
+      } else if (timestamp is num) {
+        // Handle double/num types
+        dt = DateTime.fromMillisecondsSinceEpoch(timestamp.toInt() * 1000);
+      } else {
+        return 'Unknown';
+      }
+
+      final now = DateTime.now();
+      final difference = now.difference(dt);
+
+      // Handle negative difference (future dates) gracefully
+      if (difference.isNegative) {
+        return 'Just now';
+      }
+
+      if (difference.inDays == 0) {
+        if (difference.inHours == 0) {
+          if (difference.inMinutes == 0) {
+            return 'Just now';
+          }
+          return '${difference.inMinutes}m ago';
+        }
+        return '${difference.inHours}h ago';
+      } else if (difference.inDays == 1) {
+        return 'Yesterday';
+      } else if (difference.inDays < 7) {
+        return '${difference.inDays}d ago';
+      } else {
+        return "${dt.year}-${_two(dt.month)}-${_two(dt.day)}";
+      }
+    } catch (e) {
+      print(
+          'Error formatting date: $e, timestamp: $timestamp (type: ${timestamp.runtimeType})');
+      return 'Unknown';
+    }
+  }
+
+  String _two(int x) => x.toString().padLeft(2, '0');
+
+  bool _isSendTransaction(Map<String, dynamic> transaction) {
+    // Check the transaction type: 'debit' means sent, 'credit' means received
+    final type = transaction['type']?.toString().toLowerCase() ?? '';
+
+    // If type is 'debit', the user sent money (username is the sender)
+    // If type is 'credit', the user received money (username is the receiver)
+    if (type == 'debit') {
+      return true; // User sent money
+    } else if (type == 'credit') {
+      return false; // User received money
+    }
+
+    // Fallback: check if username matches the transaction username (sender)
+    // If username matches transaction username, it's a send
+    final transactionUsername =
+        transaction['username']?.toString().toLowerCase() ?? '';
+    final currentUsername = username.toLowerCase();
+    return transactionUsername == currentUsername;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      elevation: 6,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+      ),
+      shadowColor: const Color.fromARGB(255, 162, 196, 219),
+      color: const Color.fromARGB(255, 210, 221, 238),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  "Recent Transactions",
+                  style: GoogleFonts.nunito(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: const Color.fromARGB(255, 50, 66, 73),
+                  ),
+                ),
+                if (onRefresh != null && isOnline == true)
+                  IconButton(
+                    icon: const Icon(Icons.refresh,
+                        color: Color.fromARGB(255, 48, 63, 159)),
+                    onPressed: onRefresh,
+                    tooltip: 'Refresh Transactions',
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (isLoading)
+              const Padding(
+                padding: EdgeInsets.all(24.0),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (error != null)
+              Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: Column(
+                  children: [
+                    Icon(Icons.error_outline, color: Colors.red[600], size: 48),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Error loading transactions',
+                      style: GoogleFonts.nunito(
+                        color: Colors.red[600],
+                        fontSize: 14,
+                      ),
+                    ),
+                    if (onRefresh != null && isOnline == true)
+                      TextButton(
+                        onPressed: onRefresh,
+                        child: const Text('Retry'),
+                      ),
+                  ],
+                ),
+              )
+            else if (transactions.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(24.0),
+                child: Center(
+                  child: Column(
+                    children: [
+                      Icon(Icons.receipt_long,
+                          color: Colors.grey[400], size: 48),
+                      const SizedBox(height: 8),
+                      Text(
+                        'No transactions yet',
+                        style: GoogleFonts.nunito(
+                          color: Colors.grey[600],
+                          fontSize: 16,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            else
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 300),
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount:
+                      transactions.length > 10 ? 10 : transactions.length,
+                  separatorBuilder: (context, index) =>
+                      const Divider(height: 1),
+                  itemBuilder: (context, index) {
+                    final transaction = transactions[index];
+                    final amount = transaction['amount']?.toString() ?? '0';
+                    final isSend = _isSendTransaction(transaction);
+                    // Use timestamp (Unix timestamp) or date field
+                    final timestamp = transaction['timestamp'] ??
+                        transaction['date'] ??
+                        transaction['created_at'];
+
+                    // Get second party for display
+                    // For debit (sent): otherParty is secondparty (receiver)
+                    // For credit (received): otherParty is secondparty (sender)
+                    // In both cases, the other party is stored in secondparty
+                    final otherParty = transaction['secondparty']?.toString();
+
+                    return ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 4),
+                      leading: CircleAvatar(
+                        backgroundColor:
+                            isSend ? Colors.red[100] : Colors.green[100],
+                        child: Icon(
+                          isSend ? Icons.arrow_upward : Icons.arrow_downward,
+                          color: isSend ? Colors.red[700] : Colors.green[700],
+                        ),
+                      ),
+                      title: Text(
+                        isSend
+                            ? 'Sent${otherParty != null ? ' to ${otherParty.toUpperCase()}' : ''}'
+                            : 'Received${otherParty != null ? ' from ${otherParty.toUpperCase()}' : ''}',
+                        style: GoogleFonts.nunito(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: const Color.fromARGB(255, 50, 66, 73),
+                        ),
+                      ),
+                      subtitle: Text(
+                        _formatDate(timestamp),
+                        style: GoogleFonts.nunito(
+                          fontSize: 12,
+                          color: Colors.grey[600],
+                        ),
+                      ),
+                      trailing: Text(
+                        '${isSend ? '-' : '+'}Rs.${double.tryParse(amount)?.toStringAsFixed(2) ?? amount}',
+                        style: GoogleFonts.nunito(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: isSend ? Colors.red[700] : Colors.green[700],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            if (isOnline == false && transactions.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8.0),
+                child: Text(
+                  "Showing cached transactions (offline mode)",
+                  style: GoogleFonts.nunito(
+                    fontSize: 11,
+                    color: Colors.red[400],
+                    fontStyle: FontStyle.italic,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }
