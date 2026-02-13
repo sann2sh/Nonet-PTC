@@ -127,8 +127,8 @@ class _DashboardPageState extends State<DashboardPage> with RouteAware {
     );
 
     if (shouldExit == true) {
-      // Exit the app
-      SystemNavigator.pop();
+      // Fully terminate the app from background processes
+      exit(0);
     }
   }
 
