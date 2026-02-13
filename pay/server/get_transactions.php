@@ -2,15 +2,9 @@
 header('Content-Type: application/json');
 
 // Database config
-include 'db_config.php';
+require_once 'db_config.php';
+$conn = getDBConnection();
 
-
-
-if ($conn->connect_error) {
-    http_response_code(500);
-    echo json_encode(['status' => 'error', 'error' => 'Database connection failed']);
-    exit;
-}
 $conn->set_charset('utf8mb4');
 
 // Get POST data

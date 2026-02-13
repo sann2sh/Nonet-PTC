@@ -3,9 +3,8 @@ header("Access-Control-Allow-Origin: *");
 
 // Step 1: Connect to the database
 // Step 1: Connect to the database
-include 'db_config.php';
-
-if ($conn->connect_error) die("Connection failed");
+require_once 'db_config.php';
+$conn = getDBConnection();
 
 // Get POST data
 $username = $_POST['username'];

@@ -2,12 +2,8 @@
 header('Content-Type: application/json');
 
 // Database config
-include 'db_config.php';
-
-// Step 2: Check connection
-if ($conn->connect_error) {
-    die("Connection failed: " . $conn->connect_error);
-}
+require_once 'db_config.php';
+$conn = getDBConnection();
 
 // // Success response
 // echo json_encode(["status" => "unauthorized access", "msg" => "Only authorized users can access this app.

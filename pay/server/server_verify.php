@@ -5,37 +5,10 @@ ini_set('display_errors', 1);
 header('Content-Type: application/json');
 
 // Step 1: Connect to the database
-// Step 1: Connect to the database
-include 'db_config.php';
-
-
-// // shutdown
-// echo json_encode(["status" => "Unauthorized access", "msg" => "Only authorized users can access this app.
-// Contact the admin if you believe you should have access."]);
-// $conn->close();
-// exit;
+require_once 'db_config.php';
+$conn = getDBConnection();
 
 // Step 1: Get POST data (now including secondparty)
-$input = json_decode(file_get_contents("php://input"), true);
-if (!isset($input['username'], $input['amount'], $input['timestamp'], $input['signature'], $input['secondparty'])) {
-    echo json_encode(["status" => "error", "msg" => "Missing fields"]);
-    exit;
-}
-
-$username = $input['username'];
-$secondparty = $input['secondparty'];
-$amount = $input['amount'];
-$timestamp = $input['timestamp'];
-$signature_b64 = $input['signature'];
-
-// Step 2: Connect to DB
-// Step 2: Connect to DB (Already connected in db_config.php)
-// $conn = new mysqli($servername, $username, $password, $database);
-
-if ($conn->connect_error) {
-    echo json_encode(["status" => "error", "msg" => "DB connection failed: " . $conn->connect_error]);
-    exit;
-}
 
 // Step 3a: Fetch balance and public key from user_info (username - sender)
 $stmt = $conn->prepare("SELECT balance, public_key FROM user_info WHERE username = ?");

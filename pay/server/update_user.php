@@ -6,15 +6,9 @@ error_reporting(E_ALL);
 header('Content-Type: application/json');
 
 // --- 1. DB connection ---
-// Step 1: Connect to the database
-// --- 1. DB connection ---
-// Step 1: Connect to the database
-include 'db_config.php';
+require_once 'db_config.php';
+$conn = getDBConnection();
 
-if ($conn->connect_error) {
-    echo json_encode(['status' => 'error', 'error' => 'DB connection failed']);
-    exit();
-}
 $conn->set_charset('utf8mb4');
 
 // --- 2. Get and sanitize POST data ---
