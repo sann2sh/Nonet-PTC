@@ -13,12 +13,12 @@ import 'package:path_provider/path_provider.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   ConnectionStatus().initialize();
-  // Initialize version checker
-  await VersionChecker.initialize();
+  // Initialize version checker (non-blocking)
+  VersionChecker.initialize();
   runApp(const VersionCheckWrapper());
 }
 
-// Wrapper to check version before showing app
+// Wrapper to check version before showing app, but now in background
 class VersionCheckWrapper extends StatefulWidget {
   const VersionCheckWrapper({super.key});
 
@@ -27,7 +27,8 @@ class VersionCheckWrapper extends StatefulWidget {
 }
 
 class _VersionCheckWrapperState extends State<VersionCheckWrapper> {
-  bool _isCheckingVersion = true;
+  // Start with false to not block startup
+  bool _isCheckingVersion = false;
   bool _isUpdateRequired = false;
   Map<String, dynamic>? _versionInfo;
 
@@ -44,56 +45,19 @@ class _VersionCheckWrapperState extends State<VersionCheckWrapper> {
 
       if (mounted) {
         setState(() {
-          _isCheckingVersion = false;
           _isUpdateRequired = updateRequired;
           _versionInfo = versionInfo;
         });
 
-        // If update is required, show the dialog
-        if (_isUpdateRequired && _versionInfo != null) {
-          // Wait a bit for the app to initialize, then show dialog
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            VersionChecker.showUpdateDialog(context, _versionInfo!);
-          });
-        }
+        // If update is required, the build method will switch to UpdateRequiredScreen
       }
     } catch (e) {
-      // If version check fails, allow app to continue (optional: block it)
-      if (mounted) {
-        setState(() {
-          _isCheckingVersion = false;
-          _isUpdateRequired = false;
-        });
-      }
+      // If version check fails, allow app to continue silently
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    // If checking version, show loading screen
-    if (_isCheckingVersion) {
-      return MaterialApp(
-        title: 'Nonet',
-        theme: ThemeData(primarySwatch: Colors.blue),
-        navigatorObservers: [appRouteObserver],
-        home: Scaffold(
-          body: Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const CircularProgressIndicator(),
-                const SizedBox(height: 16),
-                Text(
-                  'Checking for updates...',
-                  style: TextStyle(color: Colors.grey[600]),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
     // If update required, show blocking screen instead of app
     if (_isUpdateRequired && _versionInfo != null) {
       return MaterialApp(
@@ -104,7 +68,7 @@ class _VersionCheckWrapperState extends State<VersionCheckWrapper> {
       );
     }
 
-    // If no update required, show normal app
+    // Show normal app immediately
     return const AuthApp();
   }
 }
@@ -229,8 +193,8 @@ class AuthApp extends StatefulWidget {
 }
 
 class _AuthAppState extends State<AuthApp> {
-  Widget? _initialPage;
-  bool _isLoading = true;
+  // Default to LoginPage for instant start
+  Widget _initialPage = const LoginPage();
 
   @override
   void initState() {
@@ -262,58 +226,22 @@ class _AuthAppState extends State<AuthApp> {
               username: username,
               profilePhotoBytes: profilePhotoBytes,
             );
-            _isLoading = false;
-          });
-        }
-      } else {
-        if (mounted) {
-          setState(() {
-            _initialPage = const LoginPage();
-            _isLoading = false;
           });
         }
       }
+      // If not logged in or error, we are already at LoginPage
     } catch (e) {
-      // If check fails, default to login page
-      if (mounted) {
-        setState(() {
-          _initialPage = const LoginPage();
-          _isLoading = false;
-        });
-      }
+      // Ignore errors, stay on LoginPage
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_isLoading) {
-      return MaterialApp(
-        title: 'Nonet',
-        theme: ThemeData(primarySwatch: Colors.blue),
-        navigatorObservers: [appRouteObserver],
-        home: Scaffold(
-          body: Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const CircularProgressIndicator(),
-                const SizedBox(height: 16),
-                Text(
-                  'Loading...',
-                  style: TextStyle(color: Colors.grey[600]),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
     return MaterialApp(
       title: 'Nonet',
       theme: ThemeData(primarySwatch: Colors.blue),
       navigatorObservers: [appRouteObserver],
-      home: _initialPage ?? const LoginPage(),
+      home: _initialPage,
     );
   }
 }
