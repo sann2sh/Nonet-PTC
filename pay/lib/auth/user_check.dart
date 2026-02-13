@@ -15,9 +15,8 @@ class UserChecker {
   }
 
   Future<bool> performChecks(String username) async {
-
-     final String updateUrl =
-      'https://api.nonetpay.example.com/nonet/update_user.php';
+    final String updateUrl =
+        'https://api.nonetpay.example.com/nonet/update_user.php';
     try {
       final response = await http.post(
         Uri.parse(apiUrl),
@@ -72,6 +71,8 @@ class UserChecker {
                     key: 'private_key', value: generatedPrivateKey);
                 await user_secureStorage.write(
                     key: 'public_key', value: generatedPublicKey);
+                await user_secureStorage.write(
+                    key: 'name', value: name);
                 await user_secureStorage.write(key: 'balance', value: balance);
               }
             }
