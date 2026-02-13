@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'auth/login.dart';
+import 'auth/quick_login.dart';
 import 'helpers/connection_status.dart';
+import 'helpers/navigation_observer.dart';
 import 'helpers/version_checker.dart';
-
+import 'secure_storage/secure_storage.dart';
+import 'dart:io';
+import 'dart:typed_data';
+import 'package:path_provider/path_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -36,7 +41,7 @@ class _VersionCheckWrapperState extends State<VersionCheckWrapper> {
     try {
       final updateRequired = await VersionChecker.isUpdateRequired();
       final versionInfo = await VersionChecker.getVersionInfo();
-      
+
       if (mounted) {
         setState(() {
           _isCheckingVersion = false;
@@ -70,6 +75,7 @@ class _VersionCheckWrapperState extends State<VersionCheckWrapper> {
       return MaterialApp(
         title: 'Nonet',
         theme: ThemeData(primarySwatch: Colors.blue),
+        navigatorObservers: [appRouteObserver],
         home: Scaffold(
           body: Center(
             child: Column(
@@ -93,6 +99,7 @@ class _VersionCheckWrapperState extends State<VersionCheckWrapper> {
       return MaterialApp(
         title: 'Nonet',
         theme: ThemeData(primarySwatch: Colors.blue),
+        navigatorObservers: [appRouteObserver],
         home: UpdateRequiredScreen(versionInfo: _versionInfo!),
       );
     }
@@ -122,84 +129,89 @@ class UpdateRequiredScreen extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                 Icon(
-                   Icons.system_update,
-                   size: 80,
-                   color: const Color.fromARGB(255, 48, 63, 159),
-                 ),
-                 const SizedBox(height: 24),
-                 Text(
-                   'Update Required',
-                   style: GoogleFonts.nunito(
-                     fontSize: 28,
-                     fontWeight: FontWeight.bold,
-                     color: const Color.fromARGB(255, 48, 63, 159),
-                   ),
-                   textAlign: TextAlign.center,
-                 ),
-                 const SizedBox(height: 16),
-                 Text(
-                   message,
-                   style: GoogleFonts.nunito(
-                     fontSize: 16,
-                     color: const Color.fromARGB(255, 50, 66, 73),
-                   ),
-                   textAlign: TextAlign.center,
-                 ),
-                 const SizedBox(height: 24),
-                 Container(
-                   padding: const EdgeInsets.all(16),
-                   decoration: BoxDecoration(
-                     color: const Color.fromARGB(255, 48, 63, 159).withOpacity(0.1),
-                     borderRadius: BorderRadius.circular(12),
-                     border: Border.all(
-                       color: const Color.fromARGB(255, 48, 63, 159).withOpacity(0.3),
-                     ),
-                   ),
-                   child: Row(
-                     children: [
-                       Icon(
-                         Icons.info_outline,
-                         color: const Color.fromARGB(255, 48, 63, 159),
-                         size: 24,
-                       ),
-                       const SizedBox(width: 12),
-                       Expanded(
-                         child: Text(
-                           'You must update the app to continue using it.',
-                           style: GoogleFonts.nunito(
-                             fontSize: 14,
-                             color: const Color.fromARGB(255, 48, 63, 159),
-                             fontWeight: FontWeight.w600,
-                           ),
-                         ),
-                       ),
-                     ],
-                   ),
-                 ),
-                 const SizedBox(height: 32),
-                 ElevatedButton.icon(
-                   onPressed: () async {
-                     await VersionChecker.launchUpdateUrl(updateUrl, context: context);
-                   },
-                   icon: const Icon(Icons.download, color: Colors.white, size: 24),
-                   label: Text(
-                     'Update Now',
-                     style: GoogleFonts.nunito(
-                       fontSize: 18,
-                       fontWeight: FontWeight.bold,
-                       color: Colors.white,
-                     ),
-                   ),
-                   style: ElevatedButton.styleFrom(
-                     backgroundColor: const Color.fromARGB(255, 48, 63, 159),
-                     padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
-                     shape: RoundedRectangleBorder(
-                       borderRadius: BorderRadius.circular(12),
-                     ),
-                     elevation: 4,
-                   ),
-                 ),
+                Icon(
+                  Icons.system_update,
+                  size: 80,
+                  color: const Color.fromARGB(255, 48, 63, 159),
+                ),
+                const SizedBox(height: 24),
+                Text(
+                  'Update Required',
+                  style: GoogleFonts.nunito(
+                    fontSize: 28,
+                    fontWeight: FontWeight.bold,
+                    color: const Color.fromARGB(255, 48, 63, 159),
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  message,
+                  style: GoogleFonts.nunito(
+                    fontSize: 16,
+                    color: const Color.fromARGB(255, 50, 66, 73),
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 24),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color:
+                        const Color.fromARGB(255, 48, 63, 159).withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: const Color.fromARGB(255, 48, 63, 159)
+                          .withOpacity(0.3),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.info_outline,
+                        color: const Color.fromARGB(255, 48, 63, 159),
+                        size: 24,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'You must update the app to continue using it.',
+                          style: GoogleFonts.nunito(
+                            fontSize: 14,
+                            color: const Color.fromARGB(255, 48, 63, 159),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 32),
+                ElevatedButton.icon(
+                  onPressed: () async {
+                    await VersionChecker.launchUpdateUrl(updateUrl,
+                        context: context);
+                  },
+                  icon:
+                      const Icon(Icons.download, color: Colors.white, size: 24),
+                  label: Text(
+                    'Update Now',
+                    style: GoogleFonts.nunito(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color.fromARGB(255, 48, 63, 159),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 32, vertical: 16),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    elevation: 4,
+                  ),
+                ),
               ],
             ),
           ),
@@ -209,15 +221,99 @@ class UpdateRequiredScreen extends StatelessWidget {
   }
 }
 
-class AuthApp extends StatelessWidget {
+class AuthApp extends StatefulWidget {
   const AuthApp({super.key});
 
   @override
+  State<AuthApp> createState() => _AuthAppState();
+}
+
+class _AuthAppState extends State<AuthApp> {
+  Widget? _initialPage;
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkSavedLogin();
+  }
+
+  Future<void> _checkSavedLogin() async {
+    try {
+      final userLoggedIn = await user_secureStorage.read(key: 'user_logged_in');
+      final username = await user_secureStorage.read(key: 'username');
+
+      if (userLoggedIn == "True" && username != null && username.isNotEmpty) {
+        // Load profile photo
+        Uint8List? profilePhotoBytes;
+        try {
+          final dir = await getApplicationDocumentsDirectory();
+          final file = File('${dir.path}/profile_$username.jpg');
+          if (await file.exists()) {
+            profilePhotoBytes = await file.readAsBytes();
+          }
+        } catch (_) {
+          // Ignore photo loading errors
+        }
+
+        if (mounted) {
+          setState(() {
+            _initialPage = QuickLoginPage(
+              username: username,
+              profilePhotoBytes: profilePhotoBytes,
+            );
+            _isLoading = false;
+          });
+        }
+      } else {
+        if (mounted) {
+          setState(() {
+            _initialPage = const LoginPage();
+            _isLoading = false;
+          });
+        }
+      }
+    } catch (e) {
+      // If check fails, default to login page
+      if (mounted) {
+        setState(() {
+          _initialPage = const LoginPage();
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    if (_isLoading) {
+      return MaterialApp(
+        title: 'Nonet',
+        theme: ThemeData(primarySwatch: Colors.blue),
+        navigatorObservers: [appRouteObserver],
+        home: Scaffold(
+          body: Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const CircularProgressIndicator(),
+                const SizedBox(height: 16),
+                Text(
+                  'Loading...',
+                  style: TextStyle(color: Colors.grey[600]),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     return MaterialApp(
       title: 'Nonet',
       theme: ThemeData(primarySwatch: Colors.blue),
-      home: const LoginPage(),
+      navigatorObservers: [appRouteObserver],
+      home: _initialPage ?? const LoginPage(),
     );
   }
 }
