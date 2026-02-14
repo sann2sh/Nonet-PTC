@@ -4,7 +4,7 @@ import json
 import time
 import os  # <--- Added to run mpg123
 from pyzbar.pyzbar import decode
-from speak import speak_amount
+from speak import speak_payment
 
 # --- Configuration ---
 API_URL = 'https://api.nonetpay.example.com/nonet/server_verify.php'
@@ -69,8 +69,9 @@ def main():
                             # --- NEW LOGIC START ---
                             
                             if status == "success":
+                                print(payload)
                                 print(f"[*] Success! Amount: {payload['amount']}")
-                                speak_amount(payload['amount'])
+                                speak_payment(payload['amount'], payload["username"])
 
                             elif status == "error" and msg == "Qr already used":
                                 print("[!] QR Already Used")
