@@ -1,8 +1,13 @@
 import subprocess
 
-def speak_amount(amount = 100):
-    text = f"Payment received {amount}"
+def speak_payment(amount=0, name=""):
+    if name:
+        text = f"Payment received {amount} from {name}"
+    else:
+        text = f"Payment received {amount}"
+
     subprocess.run(["espeak-ng", text])
 
 if __name__ == "__main__":
-    speak_amount(100)
+    speak_payment("1", "San")
+
