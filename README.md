@@ -59,4 +59,24 @@ Step-by-step instructions to run the project:
 **Password:** demo
 
 # Screenshots/Demo
+Screenshots:
+
+<p align="center">
+  
+  <img src="2.png" width="30%" />
+  <img src="3.png" width="30%" />
+  <img src="10.png" width="30%" />
+   <img src="7.png" width="30%" />
+  <img src="1.png" width="30%" />
+  <img src="6.png" width="30%" />
+    <img src="4.png" width="30%" />
+  <img src="5.png" width="30%" />
+  <img src="8.png" width="30%" />
+  <img src="9.png" width="30%" />
+    
+</p>
+
 https://drive.google.com/drive/folders/1Zps3i7BCYwxFEVlhw9V8ZAiYPgVV32xd?usp=sharing
+
+
+
