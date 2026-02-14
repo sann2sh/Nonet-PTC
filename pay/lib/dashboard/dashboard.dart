@@ -21,6 +21,8 @@ import '/transactions/receivepage.dart';
 import 'statement_page.dart';
 import 'topup_page.dart';
 
+import 'package:pay/map/screens/transit_planner_screen.dart';
+
 class DashboardPage extends StatefulWidget {
   final String username;
   const DashboardPage({
@@ -314,6 +316,34 @@ class _DashboardPageState extends State<DashboardPage> with RouteAware {
                   ),
 
                   // ------- Add these three lines to pin buttons to bottom -------
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 18),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        backgroundColor: Colors.white,
+                        foregroundColor: const Color.fromARGB(255, 48, 63, 159),
+                        elevation: 4,
+                      ),
+                      icon: const Icon(Icons.departure_board, size: 28),
+                      label: const Text(
+                        'Transit Planner',
+                        style: TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.bold),
+                      ),
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const TransitPlannerScreen()),
+                        );
+                      },
+                    ),
+                  ),
                   const Spacer(),
                   Row(
                     children: [
