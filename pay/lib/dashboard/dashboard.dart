@@ -16,7 +16,10 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import '/transactions/paypage.dart';
 import '/transactions/receivepage.dart';
+import '/transactions/paypage.dart';
+import '/transactions/receivepage.dart';
 import 'statement_page.dart';
+import 'topup_page.dart';
 
 class DashboardPage extends StatefulWidget {
   final String username;
@@ -514,75 +517,90 @@ class AccountBalanceCard extends StatelessWidget {
       shadowColor: const Color.fromARGB(255, 162, 196, 219),
       color: const Color.fromARGB(255, 210, 221, 238),
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 32),
+        padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 25),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              "Account Balance",
-              style: GoogleFonts.nunito(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: const Color.fromARGB(255, 50, 66, 73),
-              ),
+            // Row 1: Title and Refresh Button
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  "Account Balance",
+                  style: GoogleFonts.nunito(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: const Color.fromARGB(255, 50, 66, 73),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.refresh, color: Color(0xFF303F9F), size: 24),
+                  onPressed: onRefresh,
+                  tooltip: 'Refresh Balance',
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                ),
+              ],
             ),
-            const SizedBox(height: 8),
-            // Row puts balance and refresh button on the same line
+            const SizedBox(height: 15),
+
+            // Row 2: Balance and Topup Button
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Expanded(
-                  child: isLoading
-                      ? const SizedBox(
-                          height: 36,
-                          child: Center(child: CircularProgressIndicator()))
-                      : Text(
-                          accountBalance == null
-                              ? "XXXX"
-                              : "Rs.${accountBalance!.toStringAsFixed(2)}",
-                          style: GoogleFonts.nunito(
-                            fontSize: 28,
-                            fontWeight: FontWeight.w800,
-                            color: const Color.fromARGB(255, 48, 63, 159),
-                          ),
+                isLoading
+                    ? const SizedBox(
+                        height: 36,
+                        child: CircularProgressIndicator())
+                    : Text(
+                        accountBalance == null
+                            ? "XXXX"
+                            : "Rs.${accountBalance!.toStringAsFixed(2)}",
+                        style: GoogleFonts.nunito(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w800,
+                          color: const Color.fromARGB(255, 48, 63, 159),
                         ),
-                ),
-                const SizedBox(width: 8),
-                CircleAvatar(
-                  radius: 24,
-                  backgroundColor: Colors.indigo[600],
+                      ),
+                Container(
+                  decoration: const BoxDecoration(
+                    color: Color(0xFF303F9F),
+                    shape: BoxShape.circle,
+                  ),
                   child: IconButton(
-                    icon: const Icon(Icons.refresh,
-                        color: Colors.white, size: 28),
-                    onPressed: onRefresh,
-                    tooltip: 'Refresh Balance',
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const TopupPage()),
+                      );
+                    },
+                    icon: const Icon(Icons.add, color: Colors.white, size: 24),
+                    tooltip: 'Topup Balance',
+                    constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            
+            const SizedBox(height: 10),
+            
+            // Sync Status (Offline Mode)
             if (isOnline == false && asOf != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 2.0, left: 4.0),
-                child: Text(
-                  "Last synced: ${_formatAsOf(asOf!)}",
-                  style: GoogleFonts.nunito(
-                    fontSize: 12,
-                    color: Colors.red[600],
-                    fontStyle: FontStyle.italic,
-                  ),
+              Text(
+                "Last synced: ${_formatAsOf(asOf!)}",
+                style: GoogleFonts.nunito(
+                  fontSize: 12,
+                  color: Colors.red[600],
+                  fontStyle: FontStyle.italic,
                 ),
               ),
             if (isOnline == false)
-              Padding(
-                padding: const EdgeInsets.only(left: 4.0, top: 3),
-                child: Text(
-                  "Showing last available balance (offline mode)",
-                  style: GoogleFonts.nunito(
-                    fontSize: 12,
-                    color: Colors.red[400],
-                  ),
+              Text(
+                "Showing last available balance (offline mode)",
+                style: GoogleFonts.nunito(
+                  fontSize: 12,
+                  color: Colors.red[400],
                 ),
               ),
           ],
