@@ -1,22 +1,3 @@
-# Team Information
-**Team Name:** Gagan
-
-**Team Members:**
-- Santosh Ray - 080bei036.santosh@pcampus.edu.np - sann2sh
-- Gagan Bhusal - 080bei016.gagan@pcampus.edu.np - GaganBhusal
-- Anuska Bashyal - 080bei007.anuska@pcampus.edu.np - nushhkaa
-- Kapur Pandey - 080bei020.kapur@pcampus.edu.np - KapurPandey
-
-# Project Details
-**Project Title:** NoNet
-
-**Category:**
-[x] FinTech
-[ ] EdTech
-[ ] E-Governance
-[ ] IoT
-[ ] Open Innovation
-
 **Problem Statement:**
 Public transport in regions like Nepal struggles with unreliable connectivity, cash-based fare collection, slow boarding, and lack of real-time tracking and transparency. A smart, connectivity-resilient system is needed to enable offline QR payments, route guidance, and real-time revenue analytics for operators.
 
@@ -75,8 +56,6 @@ Screenshots:
   <img src="9.png" width="30%" />
     
 </p>
-
-https://drive.google.com/drive/folders/1Zps3i7BCYwxFEVlhw9V8ZAiYPgVV32xd?usp=sharing
 
 
 
