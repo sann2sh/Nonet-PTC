@@ -53,39 +53,24 @@ class _PaymentProcessingPageState extends State<PaymentProcessingPage> {
       return;
     }
 
-    // Clone the QR payload & add secondparty
+    // Clone the QR payload and submit to the authenticated FastAPI settlement endpoint
     final Map<String, dynamic> payloadToSend =
         Map<String, dynamic>.from(widget.payload);
-    payloadToSend["secondparty"] = username;
-    print(payloadToSend);
-    print(payloadToSend);
-    print(payloadToSend);
-    print(payloadToSend);
-    print(payloadToSend);
-    print(payloadToSend);
 
-    print(payloadToSend);
-    print(payloadToSend);
-    print(payloadToSend);
-    print(payloadToSend);
-    print(payloadToSend);
-    print(payloadToSend);
-    print(payloadToSend);
-    print(payloadToSend);
-    print(payloadToSend);
-    print(payloadToSend);
-    print(payloadToSend);
-    print(payloadToSend);
-    print(payloadToSend);
-    
-
-    const String apiUrl =
-        'https://api.nonetpay.example.com/nonet/server_verify.php';
+    const String apiUrl = String.fromEnvironment(
+      'NONET_API_URL',
+      defaultValue: 'https://api.nonetpay.example.com/api/v1/payments/verify-qr',
+    );
+    final String? accessToken = await _storage.read(key: 'access_token');
 
     try {
       final response = await http.post(
         Uri.parse(apiUrl),
-        headers: {'Content-Type': 'application/json'},
+        headers: {
+          'Content-Type': 'application/json',
+          if (accessToken != null && accessToken.isNotEmpty)
+            'Authorization': 'Bearer $accessToken',
+        },
         body: jsonEncode(payloadToSend),
       );
       final replyJson = json.decode(response.body);

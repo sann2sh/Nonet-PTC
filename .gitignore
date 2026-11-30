@@ -3,3 +3,12 @@ pay/server/db_config.php
 pay/server/db_config.php
 pay/server/fonepay-topup/db_config.php
 pay/android/app/src/main/AndroidManifest.xml
+
+# Python / Backend
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.db
+*.db-wal
+*.db-shm
+.env

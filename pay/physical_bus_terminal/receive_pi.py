@@ -7,8 +7,11 @@ from pyzbar.pyzbar import decode
 from speak import speak_payment
 
 # --- Configuration ---
-API_URL = 'https://api.nonetpay.example.com/nonet/server_verify.php'
-SECOND_PARTY_NAME = "kapur"
+API_URL = os.environ.get(
+    "NONET_API_URL",
+    "https://api.nonetpay.example.com/api/v1/payments/verify-qr",
+)
+OPERATOR_TOKEN = os.environ.get("NONET_OPERATOR_TOKEN", "")
 COOLDOWN_SECONDS = 5.0
 
 def validate_qr_content(data):
@@ -54,12 +57,10 @@ def main():
                 payload = validate_qr_content(qr_data_str)
                 
                 if payload:
-                    print(f"[+] Validation Successful. Adding 'secondparty'...")
-                    payload["secondparty"] = SECOND_PARTY_NAME
-                    
                     try:
-                        print(f"[>>] Sending payload...")
-                        response = requests.post(API_URL, json=payload, timeout=5)
+                        print("[>>] Sending signed QR payload for settlement...")
+                        headers = {"Authorization": f"Bearer {OPERATOR_TOKEN}"} if OPERATOR_TOKEN else {}
+                        response = requests.post(API_URL, json=payload, headers=headers, timeout=5)
                         
                         try:
                             server_data = response.json()
